@@ -5,4 +5,5 @@ Running exact-rational and numerical verification for complex Ginibre permanent 
 [PASS] Check 4: Integer-to-{0, 1, -1} permanent gadgets + factor-2 binary-search #P reduction.
 [PASS] Check 5: Complex Ginibre inverse-Gamma telescope, exact Wick moments (40 < 122/3), & Laplace order.
 [PASS] Check 6: Optimal Holder shifted-Gaussian bound (>873.5x improvement) & dyadic circle rounding Lipschitz.
-ALL 6 VERIFICATION SUITES PASSED (0 claims left unverified).
+[PASS] Check 7: Exact per-trial success > 1/2 & median amplification for delta in (0, 1/8) and (0, 1/4) + delta>=1/4 negative control.
+ALL 7 VERIFICATION SUITES PASSED (0 claims left unverified).

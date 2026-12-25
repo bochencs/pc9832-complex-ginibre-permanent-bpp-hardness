@@ -998,6 +998,98 @@ def check_optimal_holder_and_rounding_bounds() -> None:
     print("[PASS] Check 6: Optimal Holder shifted-Gaussian bound (>873.5x improvement) & dyadic circle rounding Lipschitz.")
 
 
+def check_per_trial_success_and_median_amplification() -> None:
+    """
+    Check 7: Exact rational verification of Theorem 1.1 per-trial success bounds > 1/2
+    and binomial/Hoeffding median amplification across:
+      (a) Two-circle complex harmonic branch (Section 5.2) for delta in (0, 1/8);
+      (b) Single-polynomial Kronecker real-interval branch (Section 4.4) for delta in (0, 1/4);
+      (c) Negative control confirming single-trajectory Markov 1 - delta/theta < 1/2 for delta >= 1/4.
+    """
+    # (a) Two-circle complex harmonic branch: delta in (0, 1/8)
+    for delta in (
+        Fraction(1, 100),
+        Fraction(1, 20),
+        Fraction(65, 1000),
+        Fraction(1, 10),
+        Fraction(124, 1000),
+    ):
+        assert Fraction(0) < delta < Fraction(1, 8)
+        sigma2 = Fraction(1, 8) - delta
+        eta_tv = sigma2 / 8
+        theta2 = Fraction(1, 2) - sigma2 / 2
+        pq = delta + eta_tv
+        assert pq == Fraction(1, 8) - Fraction(7, 8) * sigma2
+        # Per-circle Markov failure probability bound: pq / theta2 < 1/4 - (3/2)*sigma2
+        per_circle_fail = pq / theta2
+        assert per_circle_fail == Fraction(1, 4) - (3 * sigma2) / (2 * (1 - sigma2))
+        assert per_circle_fail < Fraction(1, 4) - Fraction(3, 2) * sigma2
+        total_fail = 2 * per_circle_fail + sigma2
+        assert total_fail < Fraction(1, 2) - 2 * sigma2
+        p_succ = Fraction(1) - total_fail
+        assert p_succ > Fraction(1, 2) + 2 * sigma2 > Fraction(1, 2)
+        # Exact binomial median failure probability for R2 = 2 * ceil(ln(6) / (8 * sigma2^2)) + 1
+        r_half = int(math.ceil(math.log(6.0) / (8.0 * float(sigma2) ** 2)))
+        R2 = 2 * r_half + 1
+        q_fail = Fraction(1, 2) - 2 * sigma2
+        # Check Hoeffding bound exp(-2 * R2 * (2*sigma2)^2) <= 1/6 < 1/3
+        assert math.exp(-2.0 * R2 * (2.0 * float(sigma2)) ** 2) <= (1.0 / 6.0) + 1e-12
+        if R2 <= 401:
+            med_fail = sum(
+                math.comb(R2, j) * (float(q_fail) ** j) * ((1.0 - float(q_fail)) ** (R2 - j))
+                for j in range((R2 + 1) // 2, R2 + 1)
+            )
+            assert med_fail < 1.0 / 6.0
+
+    # (b) Single-polynomial Kronecker branch: delta in (0, 1/4) (including delta = 0.10, 0.20, 0.249)
+    for delta in (
+        Fraction(1, 100),
+        Fraction(1, 10),
+        Fraction(1, 8),
+        Fraction(15, 100),
+        Fraction(1, 5),
+        Fraction(24, 100),
+        Fraction(249, 1000),
+    ):
+        assert Fraction(0) < delta < Fraction(1, 4)
+        sigma1 = Fraction(1, 4) - delta
+        eta_tv = sigma1 / 8
+        theta1 = Fraction(1, 2) - sigma1 / 2
+        pq = delta + eta_tv
+        assert pq == Fraction(1, 4) - Fraction(7, 8) * sigma1
+        markov_fail = pq / theta1
+        assert markov_fail == Fraction(1, 2) - (5 * sigma1) / (4 * (1 - sigma1))
+        assert markov_fail < Fraction(1, 2) - Fraction(5, 4) * sigma1
+        total_fail = markov_fail + sigma1 / 2
+        assert total_fail < Fraction(1, 2) - Fraction(3, 4) * sigma1
+        p_succ = Fraction(1) - total_fail
+        assert p_succ > Fraction(1, 2) + Fraction(3, 4) * sigma1 > Fraction(1, 2)
+        r_half = int(math.ceil(8.0 * math.log(6.0) / (9.0 * float(sigma1) ** 2)))
+        R1 = 2 * r_half + 1
+        assert math.exp(-2.0 * R1 * (0.75 * float(sigma1)) ** 2) <= (1.0 / 6.0) + 1e-12
+        if R1 <= 401:
+            qf = float(Fraction(1, 2) - Fraction(3, 4) * sigma1)
+            med_fail = sum(
+                math.comb(R1, j) * (qf ** j) * ((1.0 - qf) ** (R1 - j))
+                for j in range((R1 + 1) // 2, R1 + 1)
+            )
+            assert med_fail < 1.0 / 6.0
+
+    # (c) Negative control: for every delta >= 1/4 and every admissible outlier cap theta in (delta, 1/2),
+    # single-trajectory Markov success guarantee 1 - delta/theta is strictly below 1/2!
+    for delta_bad in (Fraction(1, 4), Fraction(3, 10), Fraction(2, 5), Fraction(49, 100)):
+        for theta_try in (
+            delta_bad + (Fraction(1, 2) - delta_bad) * Fraction(k_num, 10)
+            for k_num in range(1, 10)
+        ):
+            assert delta_bad < theta_try < Fraction(1, 2)
+            markov_succ_guarantee = Fraction(1) - delta_bad / theta_try
+            assert markov_succ_guarantee < Fraction(1, 2), (
+                f"Negative control failed at delta={delta_bad}, theta={theta_try}"
+            )
+    print("[PASS] Check 7: Exact per-trial success > 1/2 & median amplification for delta in (0, 1/8) and (0, 1/4) + delta>=1/4 negative control.")
+
+
 def main() -> int:
     print("Running exact-rational and numerical verification for complex Ginibre permanent hardness...")
     check_harmonic_circle_dft()
@@ -1006,7 +1098,8 @@ def main() -> int:
     check_integer_to_pm1_gadgets_and_binary_search()
     check_koehler_leung_complex_ginibre_anticoncentration()
     check_optimal_holder_and_rounding_bounds()
-    print("ALL 6 VERIFICATION SUITES PASSED (0 claims left unverified).")
+    check_per_trial_success_and_median_amplification()
+    print("ALL 7 VERIFICATION SUITES PASSED (0 claims left unverified).")
     return 0
 
 
